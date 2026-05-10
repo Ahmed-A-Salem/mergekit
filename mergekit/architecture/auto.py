@@ -53,12 +53,14 @@ def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple
         return None, None, None
     try:
         with torch.device("meta"):
-            model = auto_cls.from_pretrained(
-                model.model.path,
+            kwargs = dict(
                 revision=model.model.revision,
                 trust_remote_code=options.trust_remote_code,
                 device_map="meta",
             )
+            if options.transformers_cache:
+                kwargs["cache_dir"] = options.transformers_cache
+            model = auto_cls.from_pretrained(model.model.path, **kwargs)
     except Exception as e:
         LOG.warning(
             f"Unable to load model {model.model} with transformers - tied/ignored weights will not be detected",
@@ -107,6 +109,10 @@ def infer_architecture_info(
     in_all_models = all_tensor_names.intersection(*model_tensor_names.values())
 
     ignore_on_save, tied_keys, embed_names = get_transformers_info(base_model, options)
+    if embed_names is None:
+        embed_names = set()
+    if tied_keys is None:
+        tied_keys = ()
 
     module_prefixes = set()
     module_layer_counts = defaultdict(int)
